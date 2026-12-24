@@ -27,8 +27,30 @@ The new training workflow:
 
 The prior notebook results are exploratory, not valid independent benchmarks.
 Git history preserves old notebook versions; the archived HTML is NOT a
-current accuracy claim. No real-dataset accuracy is claimed in this revision.
-Tests use explicitly synthetic data.
+current accuracy claim. CI tests use explicitly synthetic data.
+
+### Corrected real-data evaluation
+
+A local evaluation using the original supplied WineQT.csv (not committed)
+retained 1,018 of 1,143 rows after duplicate/conflict removal, with 814 rows
+for training/CV and 204 untouched rows for holdout evaluation. The selected
+model was a class-weighted SVM (C=2.0), selected by five-fold training CV
+macro F1 using seed 42.
+
+| Metric | Result |
+| --- | ---: |
+| Training CV macro F1 (selected SVM) | 0.5226 |
+| Holdout accuracy | 72.55% |
+| Holdout balanced accuracy | 52.87% |
+| Holdout macro F1 | 0.4710 |
+| Always-majority baseline accuracy | 82.84% |
+| Always-majority baseline macro F1 | 0.3021 |
+
+Holdout class supports and F1 scores: low (8, 0.1000), middle
+(169, 0.8258), high (27, 0.4872). The model improves macro F1 over the
+majority baseline but has lower raw accuracy and poor minority-class
+performance. These are the results of one split, not a production-quality
+benchmark. No dataset rows or model binary are published.
 
 ## Local setup
 
@@ -67,7 +89,7 @@ curl -X POST http://127.0.0.1:8000/predict \
 
 The response contains the predicted quality group, estimated class
 probabilities and model name. Probabilities are model estimates, not
-calibrated certainty or safety certification. Invalid inputs receive HTTP 422.
+calibrated certainty or safety certification. For SVM, the classifier's decision label can differ from the class with the highest estimated probability; the returned label uses the same decision rule as holdout evaluation. Invalid inputs receive HTTP 422.
 The health and prediction endpoints return HTTP 503 when a trained model is absent.
 
 ## Docker
