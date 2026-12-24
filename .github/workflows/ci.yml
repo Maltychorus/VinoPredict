@@ -36,8 +36,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker run --rm -d --name vinopredict-ci -p 127.0.0.1:8000:8000 -v "$PWD/artifacts:/models:ro" vinopredict:ci
-          trap 'docker logs vinopredict-ci || true; docker stop vinopredict-ci || true' EXIT
-          curl --fail --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
+          chmod a+rx artifacts
+          chmod a+r artifacts/model.joblib
+          docker run -d --name vinopredict-ci -p 127.0.0.1:8000:8000 -v "$PWD/artifacts:/models:ro" vinopredict:ci
+          trap 'docker logs vinopredict-ci || true; docker rm -f vinopredict-ci || true' EXIT
+          ready=false
+          for attempt in $(seq 1 45); do
+            if curl --silent --show-error --fail --max-time 3 http://127.0.0.1:8000/health; then
+              ready=true
+              break
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' vinopredict-ci)" != "true" ]; then
+              echo "Container exited before readiness"
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = true
           curl --fail -X POST http://127.0.0.1:8000/predict -H 'Content-Type: application/json' \
             -d '{"fixed_acidity":7.4,"volatile_acidity":0.7,"citric_acid":0.1,"residual_sugar":1.9,"chlorides":0.076,"free_sulfur_dioxide":11,"total_sulfur_dioxide":34,"density":0.9978,"ph":3.51,"sulphates":0.56,"alcohol":9.4}'
