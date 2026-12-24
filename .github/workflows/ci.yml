@@ -1,0 +1,43 @@
+name: VinoPredict CI
+
+on:
+  push:
+    branches: [main, "upgrade/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Test training and inference
+        run: python -m pytest -q
+      - name: Build Sphinx docs
+        run: python -m sphinx -W -b html . _build/html
+      - name: Generate synthetic smoke-test model
+        run: |
+          python -m tests.fixture --output data/synthetic.csv
+          python -m vinopredict.train --data data/synthetic.csv --output artifacts/model.joblib --quick
+      - name: Build Docker image
+        run: docker build -t vinopredict:ci .
+      - name: Smoke-test containerized inference
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm -d --name vinopredict-ci -p 127.0.0.1:8000:8000 -v "$PWD/artifacts:/models:ro" vinopredict:ci
+          trap 'docker logs vinopredict-ci || true; docker stop vinopredict-ci || true' EXIT
+          curl --fail --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
+          curl --fail -X POST http://127.0.0.1:8000/predict -H 'Content-Type: application/json' \
+            -d '{"fixed_acidity":7.4,"volatile_acidity":0.7,"citric_acid":0.1,"residual_sugar":1.9,"chlorides":0.076,"free_sulfur_dioxide":11,"total_sulfur_dioxide":34,"density":0.9978,"ph":3.51,"sulphates":0.56,"alcohol":9.4}'

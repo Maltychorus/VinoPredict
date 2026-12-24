@@ -1,0 +1,8 @@
+# Train and serve with the same dependency versions.
+numpy==2.3.5
+pandas==2.2.3
+scikit-learn==1.8.0
+joblib==1.5.3
+fastapi>=0.115,<1.0
+pydantic>=2.10,<3.0
+uvicorn>=0.34,<1.0

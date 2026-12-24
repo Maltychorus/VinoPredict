@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+__pycache__
+**/__pycache__
+.pytest_cache
+artifacts
+data
+WineQT.csv
+*.ipynb
+*.html
+archive
+tests
+_build

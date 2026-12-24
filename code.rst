@@ -1,106 +1,41 @@
-=============================================================
-Wine Quality Analysis 
-=============================================================
+Training and API design
+=======================
 
+Data preparation
+----------------
 
+Normalize column names, validate measurements and quality ratings, ignore IDs,
+remove duplicate feature vectors and omit conflicting labels. Group ratings
+into low (0–4), middle (5–6), and high (7–10).
 
-.. py:module:: wine_analysis
-   :synopsis: Analysis and Machine Learning for Wine Quality Prediction
+Leakage-safe model selection
+----------------------------
 
-This module provides functions for **data loading, visualization, and machine learning models** to predict wine quality.
+Split original observations before fitting model components. Fit a
+scikit-learn pipeline containing StandardScaler and a classifier within
+stratified cross-validation. Compare Random Forest, Support Vector Machine,
+Logistic Regression and Decision Tree with macro F1 on training folds.
 
-Wine Data Preview
-=============================================================
-The table below shows information about wine samples. Each sample is like a mini lab report for one glass of wine. Scientists use this kind of data to figure out how good a wine is based on what’s inside it.
+Use class weights instead of the legacy pre-split SMOTE procedure.
+Evaluate only the selected model on the untouched holdout, recording
+accuracy, balanced accuracy, precision, recall and F1-score.
 
-Each row represents a single wine sample, and each column gives us details about its ingredients or characteristics. The dataset includes 1,143 wine samples, each described by 13 different features.
+The historical notebook results are not validated holdout scores. Real
+metrics require the original dataset. Synthetic fixture scores are for tests only.
 
--------------------------------------------------------------
-Column Descriptions
--------------------------------------------------------------
+Inference
+---------
 
-+------------------------+--------------------------------------------------------------+
-| **Column Name**        | **What It Tells Us**                                         |
-+========================+==============================================================+
-| fixed acidity          | Natural acids that give wine its sour or tart taste.         |
-+------------------------+--------------------------------------------------------------+
-| volatile acidity       | If this is too high, the wine might smell like vinegar.      |
-+------------------------+--------------------------------------------------------------+
-| citric acid            | Adds freshness and lemony flavor.                            |
-+------------------------+--------------------------------------------------------------+
-| residual sugar         | Sugar left in wine — more sugar means sweeter taste.         |
-+------------------------+--------------------------------------------------------------+
-| chlorides              | Salt content in the wine.                                    |
-+------------------------+--------------------------------------------------------------+
-| free sulfur dioxide    | Helps keep wine fresh and free from bacteria.                |
-+------------------------+--------------------------------------------------------------+
-| total sulfur dioxide   | Total amount of preservative chemicals.                      |
-+------------------------+--------------------------------------------------------------+
-| density                | How thick or watery the wine is.                             |
-+------------------------+--------------------------------------------------------------+
-| pH                     | Acidity level — lower pH means more acidic.                  |
-+------------------------+--------------------------------------------------------------+
-| sulphates              | Acts as a preservative and adds a dry or sharp note.         |
-+------------------------+--------------------------------------------------------------+
-| alcohol                | Alcohol content in the wine.                                 |
-+------------------------+--------------------------------------------------------------+
-| quality                | A score from 0–10 showing how good the wine is.              |
-+------------------------+--------------------------------------------------------------+
-| Id                     | Just a tag number for each sample.                           |
-+------------------------+--------------------------------------------------------------+
+FastAPI loads a trusted fitted pipeline once at startup. Pydantic validates
+eleven named measurements. The service returns a quality group and estimated
+class probabilities. Invalid requests return HTTP 422; absent models return
+HTTP 503. The service is a local educational demo, not a production service.
 
+API endpoints
+~~~~~~~~~~~~~
 
--------------------------------------------------------------
-Quick Peak at the Data
--------------------------------------------------------------
-
-.. image:: C:/Users/Gurseerat/docs/source/images/wine_data_preview.png
-   :width: 1000px
-   :align: center
-
-
-
--------------------------------------------------------------
-Exploratory Visualizations
--------------------------------------------------------------
-
-**1. Correlation Heatmap** -  
-Shows how strongly each feature is related to wine quality and to each other. This helps in identifying redundant or useful variables.
-
-.. image:: C:/Users/Gurseerat/docs/source/images/Correlation_Heatmap.png
-   :width: 1000px
-   :align: center
-
-
-**2. Feature Importance (Random Forest)** -  
-Ranks the features based on how much they influence the model's prediction of wine quality.
-
-.. image:: C:/Users/Gurseerat/docs/source/images/feature_importance.png
-   :width: 1000px
-   :align: center
-
-
--------------------------------------------------------------
-Model Evaluation
--------------------------------------------------------------
-
-**1. Confusion Matrix** -  
-Illustrates how well the model is performing across each predicted quality score.
-
-.. image:: C:/Users/Gurseerat/docs/source/images/Confusion_Matrix.png
-   :width: 800px
-   :align: center
-
-**2. ROC-AUC Curve** -  
-Displays model performance at different classification thresholds. The area under the curve (AUC) indicates how well the model can distinguish between classes. A value of 1 means perfect classification, while 0.5 indicates random guessing.
-
-.. image:: C:/Users/Gurseerat/docs/source/images/roc_auc_curve.png
-   :width: 800px
-   :align: center   
-
-**3.Classification Report** - This section presents the classification report for the Random Forest model used in predicting wine quality. The report includes precision, recall, and F1-score for each quality level in the test dataset.
-
-.. image:: C:/Users/Gurseerat/docs/source/images/classification_report_heatmap.png
-   :width: 800px
-   :align: center
-
+* GET /health: readiness status.
+* POST /predict: eleven chemical measurements; returns predicted_quality,
+  class_probabilities and model_name.
+* GET /docs: Swagger UI.
+* GET /openapi.json: machine-readable API specification.
